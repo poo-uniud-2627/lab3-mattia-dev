@@ -22,53 +22,148 @@ import griglia.Griglia;   // vi servirà
  *    Se non resta nessuna mossa possibile e nessuno ha vinto, la partita finisce pari.
  */
 public class UltimateTris {
-    // scrivete qui i campi che vi servono: le caselle in una Griglia (un tris piccolo è una
-    // Griglia<Segno>, il tris grande una Griglia<Griglia<Segno>>), di chi è il turno, dove si è mandati
+
+    private final Griglia<Griglia<Segno>> grande;
+    private Segno turno;
+
+    // -1, -1 significa che si può giocare in qualsiasi tris piccolo aperto.
+    private int rigaObbligata;
+    private int colonnaObbligata;
 
     /** Una partita nuova: tutte le caselle vuote, tocca a X, si gioca dove si vuole. */
     public UltimateTris() {
-        // scrivete qui
+        grande = new Griglia<>(3, 3);
+
+        for (int r = 0; r < 3; r++) {
+            for (int c = 0; c < 3; c++) {
+                grande.metti(r, c, new Griglia<>(3, 3));
+            }
+        }
+
+        turno = Segno.X;
+        rigaObbligata = -1;
+        colonnaObbligata = -1;
     }
 
     /** Chi deve giocare adesso: X o O. */
     public Segno getTurno() {
-        return null; // scrivete qui
+        return turno;
     }
 
-    /** Il segno nella casella, o null se è vuota. Se uno dei numeri non è fra 0 e 2 lancia IllegalArgumentException. */
+    /** Il segno nella casella, o null se è vuota. */
     public Segno get(int rigaGrande, int colonnaGrande, int riga, int colonna) {
-        return null; // scrivete qui
+        if (rigaGrande < 0 || rigaGrande > 2 ||
+            colonnaGrande < 0 || colonnaGrande > 2 ||
+            riga < 0 || riga > 2 ||
+            colonna < 0 || colonna > 2) {
+            throw new IllegalArgumentException();
+        }
+
+        return grande.get(rigaGrande, colonnaGrande).get(riga, colonna);
     }
 
-    /** Chi ha vinto il tris piccolo (rigaGrande, colonnaGrande), o null se non l'ha vinto nessuno. Se fuori, IllegalArgumentException. */
+    /** Chi ha vinto il tris piccolo, o null se non l'ha vinto nessuno. */
     public Segno getVincitore(int rigaGrande, int colonnaGrande) {
-        return null; // scrivete qui
+        return grande.get(rigaGrande, colonnaGrande).tris();
     }
 
-    /** Chi ha vinto la partita, o null se non l'ha vinta nessuno (ancora, o perché è finita pari). */
+    /** Chi ha vinto la partita, o null se non l'ha vinta nessuno. */
     public Segno getVincitore() {
-        return null; // scrivete qui
+        Griglia<Segno> vincitori = new Griglia<>(3, 3);
+
+        for (int r = 0; r < 3; r++) {
+            for (int c = 0; c < 3; c++) {
+                Segno s = getVincitore(r, c);
+
+                if (s != null) {
+                    vincitori.metti(r, c, s);
+                }
+            }
+        }
+
+        return vincitori.tris();
     }
 
-    /** Vero se la partita è finita: qualcuno l'ha vinta, o non resta nessuna mossa possibile. */
+    /** Vero se la partita è finita. */
     public boolean isFinita() {
-        return false; // scrivete qui
+        if (getVincitore() != null) {
+            return true;
+        }
+
+        for (Griglia<Segno> piccola : grande) {
+            if (aperta(piccola)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /** Vero se il tris piccolo non è vinto e non è pieno. */
+    private boolean aperta(Griglia<Segno> piccola) {
+        return piccola.tris() == null && !piccola.isPiena();
     }
 
     /**
-     * Vero se chi ha il turno può giocare in quella casella, secondo le regole: i numeri fra 0 e 2,
-     * la partita non finita, la casella vuota, il tris piccolo non vinto, e quello dove si è mandati
-     * (o uno qualunque non vinto e non pieno, se quello dove si è mandati è vinto o pieno).
+     * Vero se chi ha il turno può giocare in quella casella.
      */
     public boolean isValida(int rigaGrande, int colonnaGrande, int riga, int colonna) {
-        return false; // scrivete qui
+        if (isFinita() ||
+            rigaGrande < 0 || rigaGrande > 2 ||
+            colonnaGrande < 0 || colonnaGrande > 2 ||
+            riga < 0 || riga > 2 ||
+            colonna < 0 || colonna > 2) {
+            return false;
+        }
+
+        // Verifica se esiste ancora il vincolo sul tris obbligatorio.
+        boolean obbligoAttivo = false;
+
+        if (rigaObbligata != -1) {
+            Griglia<Segno> obbligata = grande.get(rigaObbligata, colonnaObbligata);
+            obbligoAttivo = aperta(obbligata);
+        }
+
+        // Se il tris obbligatorio è ancora aperto,
+        // bisogna giocare proprio lì.
+        if (obbligoAttivo &&
+            (rigaGrande != rigaObbligata ||
+             colonnaGrande != colonnaObbligata)) {
+            return false;
+        }
+
+        Griglia<Segno> target = grande.get(rigaGrande, colonnaGrande);
+
+        // Il tris piccolo deve essere aperto
+        // e la casella scelta deve essere vuota.
+        if (!aperta(target) || target.get(riga, colonna) != null) {
+            return false;
+        }
+
+        return true;
     }
 
     /**
-     * Mette il segno di chi ha il turno nella casella, e passa il turno all'altro.
-     * Se la mossa non è valida (isValida è falso) lancia IllegalArgumentException, e la partita non cambia.
+     * Mette il segno di chi ha il turno nella casella
+     * e passa il turno all'altro.
      */
     public void gioca(int rigaGrande, int colonnaGrande, int riga, int colonna) {
-        // scrivete qui
+        if (!isValida(rigaGrande, colonnaGrande, riga, colonna)) {
+            throw new IllegalArgumentException("Mossa non valida");
+        }
+
+        grande.get(rigaGrande, colonnaGrande).metti(riga, colonna, turno);
+
+        // La casella giocata determina il tris piccolo
+        // in cui dovrà giocare l'avversario.
+        rigaObbligata = riga;
+        colonnaObbligata = colonna;
+
+        // Passaggio del turno.
+        if (turno == Segno.X) {
+            turno = Segno.O;
+        } else {
+            turno = Segno.X;
+        }
     }
 }
